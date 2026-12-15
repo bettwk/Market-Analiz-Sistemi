@@ -1,6 +1,9 @@
+import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from matplotlib.ticker import FuncFormatter
+
+from analiz import bosVeriKontrolu, urunBazindaOzet
 
 SERI_RENKLERI = ["#257de0", "#f47230", "#00b894", "#f2a600",
                  "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -33,17 +36,20 @@ def _basliklariYaz(ax, baslik, alt_baslik):
 
 
 def urunGelirGrafigi(satis_df):
-    gelirler = satis_df.groupby("urun_ad")["toplam"].sum().sort_values()
+    bosVeriKontrolu(satis_df, "Ürün gelir grafiği")
+    ozet = urunBazindaOzet(satis_df).sort_values("toplam")
+    konumlar = np.arange(len(ozet))
 
     fig, ax = plt.subplots(figsize=(9, 5), facecolor=ZEMIN)
-    cubuklar = ax.barh(gelirler.index, gelirler.values, color=ANA_RENK,
+    cubuklar = ax.barh(konumlar, ozet["toplam"].to_numpy(), color=ANA_RENK,
                        height=0.6, edgecolor=ZEMIN, linewidth=2)
-    ax.bar_label(cubuklar, labels=[f"{d:,.1f} TL".replace(",", ".") for d in gelirler.values],
+    ax.set_yticks(konumlar, ozet["etiket"].tolist())
+    ax.bar_label(cubuklar, labels=[f"{d:,.1f} TL".replace(",", ".") for d in ozet["toplam"]],
                  padding=6, fontsize=10, color=YAZI_RENGI)
 
     _eksenleriDuzenle(ax, "x")
     ax.xaxis.set_major_formatter(TL_FORMAT)
-    ax.set_xlim(0, gelirler.max() * 1.18)
+    ax.set_xlim(0, ozet["toplam"].max() * 1.18)
     ax.set_xlabel("Toplam gelir (TL)", color=IKINCIL_YAZI)
     ax.set_ylabel("Ürün", color=IKINCIL_YAZI)
     _basliklariYaz(ax, "Grafik 1 — Ürünlere göre toplam gelir",
@@ -53,6 +59,7 @@ def urunGelirGrafigi(satis_df):
 
 
 def kategoriPastaGrafigi(satis_df):
+    bosVeriKontrolu(satis_df, "Kategori pasta grafiği")
     gelirler = satis_df.groupby("kategori")["toplam"].sum()
     renkler = [SERI_RENKLERI[i % len(SERI_RENKLERI)] for i in range(len(gelirler))]
     gelirler_sirali = gelirler.sort_values(ascending=False)
@@ -86,6 +93,7 @@ def kategoriPastaGrafigi(satis_df):
 
 
 def gunlukSatisGrafigi(satis_df):
+    bosVeriKontrolu(satis_df, "Günlük satış grafiği")
     gunluk = satis_df.groupby(satis_df["tarih"].dt.normalize())["toplam"].sum().sort_index()
 
     fig, ax = plt.subplots(figsize=(9, 5), facecolor=ZEMIN)
@@ -115,6 +123,7 @@ def gunlukSatisGrafigi(satis_df):
 
 
 def grafikleriGoster(satis_df):
+    bosVeriKontrolu(satis_df, "Grafikler")
     urunGelirGrafigi(satis_df)
     kategoriPastaGrafigi(satis_df)
     gunlukSatisGrafigi(satis_df)

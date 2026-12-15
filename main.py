@@ -1,3 +1,4 @@
+import math
 from datetime import date, datetime
 
 from urun import Urun
@@ -17,6 +18,7 @@ from analiz import (
     csvKaydet,
 )
 from grafikler import grafikleriGoster
+from depolama import VERI_DOSYASI, VeriDosyasiHatasi, marketiKaydet, marketiYukle
 
 MENU = """
 ====== MARKET YÖNETİM SİSTEMİ ======
@@ -85,9 +87,13 @@ def tamSayiAl(mesaj):
 def ondalikSayiAl(mesaj):
     while True:
         try:
-            return float(input(mesaj).replace(",", "."))
+            deger = float(input(mesaj).replace(",", "."))
         except ValueError:
             print("Lütfen geçerli bir sayı girin.")
+            continue
+        if math.isfinite(deger):
+            return deger
+        print("Lütfen sonlu bir sayı girin (nan ve inf kabul edilmez).")
 
 
 def metinAl(mesaj):
@@ -129,7 +135,7 @@ def urunEkleMenu(market):
 def urunSilMenu(market):
     urun_id = tamSayiAl("Silinecek ürünün id'si: ")
     market.urunSil(urun_id)
-    print(f"{urun_id} id'li ürün silindi.")
+    print(f"{urun_id} id'li ürün silindi. Geçmiş satış kayıtları korunuyor.")
 
 
 def urunleriListeleMenu(market):
@@ -164,11 +170,11 @@ def pandasAnaliziMenu(market):
     print(f"1) Toplam gelir: {toplamGelir(satis_df):.2f} TL")
     print(f"2) Toplam satılan adet: {toplamSatilanAdet(satis_df)}")
 
-    ad, adet = enCokSatanUrun(satis_df)
-    print(f"3) En çok satılan ürün: {ad} ({adet} adet)")
+    urun_id, ad, adet = enCokSatanUrun(satis_df)
+    print(f"3) En çok satılan ürün: {ad} (ID {urun_id}, {adet} adet)")
 
-    ad, gelir = enFazlaGelirGetirenUrun(satis_df)
-    print(f"4) En fazla gelir getiren ürün: {ad} ({gelir:.2f} TL)")
+    urun_id, ad, gelir = enFazlaGelirGetirenUrun(satis_df)
+    print(f"4) En fazla gelir getiren ürün: {ad} (ID {urun_id}, {gelir:.2f} TL)")
 
     print("5) Kategorilere göre toplam gelir:")
     print(kategoriyeGoreGelir(satis_df).to_string())
@@ -178,7 +184,7 @@ def pandasAnaliziMenu(market):
     if yuksek.empty:
         print("   Yok.")
     else:
-        print(yuksek[["satis_id", "tarih", "urun_ad", "adet", "toplam"]].to_string(index=False))
+        print(yuksek[["satis_id", "tarih", "urun_id", "urun_ad", "adet", "toplam"]].to_string(index=False))
 
     print("7) Stoğu 10'un altındaki ürünler:")
     azalan = stoguAzalanUrunler(urun_df)
@@ -215,14 +221,30 @@ def grafiklerMenu(market):
 def csvKaydetMenu(market):
     if not satisVarMi(market):
         return
-    okunan, dogru = csvKaydet(satislariDataFrameYap(market))
+    okunan, dogru, mesaj = csvKaydet(satislariDataFrameYap(market))
     print("Satış raporu satis_raporu.csv dosyasına kaydedildi.")
-    print("Dosyadan tekrar okunan veriler:")
-    print(okunan.to_string(index=False))
+    if okunan is not None:
+        print("Dosyadan tekrar okunan veriler:")
+        print(okunan.to_string(index=False))
     if dogru:
-        print("Kontrol: Kaydedilen ve okunan veriler aynı.")
+        print("Kontrol:", mesaj)
     else:
-        print("Kontrol: Okunan veriler kaydedilenle uyuşmuyor!")
+        print("Kontrol başarısız:", mesaj)
+
+
+VERIYI_DEGISTIREN_SECIMLER = {"1", "2", "4", "5"}
+
+
+def marketiHazirla(dosya_yolu=VERI_DOSYASI):
+    market = marketiYukle(dosya_yolu)
+    if market is not None:
+        print(f"Kayıtlı veriler yüklendi: {len(market.urunler)} ürün, {len(market.satislar)} satış.")
+        return market
+    market = Market("Bizim Market")
+    ornekVerileriYukle(market)
+    marketiKaydet(market, dosya_yolu)
+    print(f"Kayıtlı veri bulunamadı, örnek veriler yüklendi ve {dosya_yolu.name} dosyasına kaydedildi.")
+    return market
 
 
 ISLEMLER = {
@@ -240,8 +262,12 @@ ISLEMLER = {
 
 
 def main():
-    market = Market("Bizim Market")
-    ornekVerileriYukle(market)
+    try:
+        market = marketiHazirla()
+    except (VeriDosyasiHatasi, OSError) as hata:
+        print("Veriler yüklenemedi:", hata)
+        print(f"{VERI_DOSYASI.name} dosyasını düzeltin ya da silip programı yeniden başlatın.")
+        return
 
     while True:
         print(MENU)
@@ -255,8 +281,14 @@ def main():
             continue
         try:
             islem(market)
-        except ValueError as hata:
+        except (ValueError, OSError) as hata:
             print("Hata:", hata)
+        else:
+            if secim in VERIYI_DEGISTIREN_SECIMLER:
+                try:
+                    marketiKaydet(market)
+                except OSError as hata:
+                    print("Uyarı: değişiklikler dosyaya kaydedilemedi:", hata)
         input("\nDevam etmek için Enter'a basın...")
 
 

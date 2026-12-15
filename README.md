@@ -7,10 +7,14 @@ Bir marketin ürünlerini, stoklarını ve satışlarını yöneten; satış ver
 - Ürün ekleme, silme, listeleme ve stok güncelleme
 - Stok kontrolüyle satış yapma (yetersiz stokta satış engellenir)
 - Aynı id ile ürün eklenmesinin engellenmesi
-- Pandas ile satış analizi: toplam gelir, toplam adet, en çok satan ürün, en çok gelir getiren ürün, kategori gelirleri, 150 TL üzerindeki satışlar, stoğu azalan ürünler
+- Ürün, stok ve satış verilerinin `market_verisi.json` dosyasında saklanması: her değişiklikten sonra kaydedilir, program açılırken geri yüklenir
+- Satış kayıtları satış anındaki ürün ID'si, adı, kategorisi ve fiyatını kendisi saklar; ürün silmek geçmiş raporları değiştirmez
+- Fiyat doğrulaması `math.isfinite()` ile yapılır: `nan`, `inf` ve `-inf` reddedilir
+- Pandas ile satış analizi: toplam gelir, toplam adet, en çok satan ürün, en çok gelir getiren ürün, kategori gelirleri, 150 TL üzerindeki satışlar, stoğu azalan ürünler. Ürün bazlı gruplama ürün ID'si üzerinden yapılır, ürün adı yalnızca etiket olarak kullanılır
 - NumPy ile istatistik: ortalama, medyan, en yüksek, en düşük, standart sapma, varyans, ortalamanın üzerindeki satış sayısı
 - Matplotlib grafikleri: ürünlere göre gelir (çubuk), kategori payları (pasta), günlük gelir (çizgi)
-- Satış raporunu `satis_raporu.csv` olarak kaydetme ve tekrar okuyarak doğrulama
+- Analiz ve grafik fonksiyonları boş veride uygun sonuç (0 ya da boş tablo) döndürür veya açıklayıcı bir `BosVeriHatasi` verir
+- Satış raporunu `satis_raporu.csv` olarak kaydetme ve tekrar okuyup bütün sütunları ve veri türlerini karşılaştırarak doğrulama
 
 ## Kurulum
 
@@ -24,7 +28,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Program örnek ürün ve satış verileriyle başlar ve aşağıdaki menüyü gösterir:
+İlk açılışta `market_verisi.json` yoksa program örnek ürün ve satış verilerini yükleyip bu dosyaya kaydeder. Sonraki açılışlarda veriler dosyadan geri yüklenir. Baştan başlamak için dosyayı silmek yeterlidir. Program aşağıdaki menüyü gösterir:
 
 ```
 ====== MARKET YÖNETİM SİSTEMİ ======
@@ -48,17 +52,19 @@ Program örnek ürün ve satış verileriyle başlar ve aşağıdaki menüyü g�
 python test_proje.py
 ```
 
-Test dosyası ödevdeki 11. maddenin tüm kontrollerini yapar: ürün, kategori ve satış sayıları; yetersiz stok; negatif fiyat ve miktar; aynı ID; satış yokken analiz; Pandas ve NumPy sonuçlarının düz Python hesaplarıyla karşılaştırılması; üç grafiğin değerleri; CSV kaydı. Her kontrol için `GEÇTİ` / `KALDI` yazar. Test sırasında oluşan dosyalar geçici bir klasöre yazılır ve test bitince silinir.
+Test dosyası ödevdeki 11. maddenin tüm kontrollerini yapar: ürün, kategori ve satış sayıları; yetersiz stok; negatif fiyat ve miktar; aynı ID; satış yokken analiz; Pandas ve NumPy sonuçlarının düz Python hesaplarıyla karşılaştırılması; üç grafiğin değerleri; CSV kaydı. Ayrıca düzeltmeleri de kontrol eder: JSON'a kaydedip geri yükleme, bozuk ve eksik dosyalar, aynı adlı farklı ürünlerin ID ile ayrı gruplanması, ürün silmenin geçmiş raporları etkilememesi, boş veride fonksiyonların davranışı, `nan`/`inf` fiyatlar ve CSV'de her sütundaki değişikliğin ve tür bozulmasının yakalanması. Her kontrol için `GEÇTİ` / `KALDI` yazar. Test sırasında oluşan dosyalar geçici bir klasöre yazılır ve test bitince silinir.
 
 ## Proje yapısı
 
 ```
 market-analiz-sistemi/
-├── main.py            Konsol menüsü ve örnek veriler
+├── main.py            Konsol menüsü, örnek veriler, açılışta yükleme ve kayıt
 ├── urun.py            Urun sınıfı
-├── satis.py           Satis sınıfı (stok kontrolü, toplam tutar)
-├── market.py          Market sınıfı (ürün ve satış listeleri)
-├── analiz.py          DataFrame dönüşümleri, Pandas/NumPy analizleri, CSV kaydı
+├── satis.py           Satis sınıfı (satış anındaki ürün bilgileri, toplam tutar)
+├── market.py          Market sınıfı (ürün ve satış listeleri, stok kontrolü)
+├── dogrulama.py       Ortak doğrulamalar (tam sayı, sonlu fiyat, metin, tarih)
+├── depolama.py        Verilerin market_verisi.json dosyasına kaydı ve geri yüklenmesi
+├── analiz.py          DataFrame dönüşümleri, Pandas/NumPy analizleri, CSV kaydı ve doğrulaması
 ├── grafikler.py       Matplotlib grafikleri
 ├── test_proje.py      Proje test kontrolleri
 ├── satis_raporu.csv   Menüden oluşturulan satış raporu
